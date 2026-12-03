@@ -50,10 +50,14 @@ allow arguments = yes
 [/settings/external scripts/alias/alias_dummy2]
 command = check_dummy $ARGS$
 allow arguments = yes
+
+[/settings/external scripts/alias/alias_dummy3]
+command = check_dummy 0 filter="title='$ARG1$' and task_status='Ready'"
+allow arguments = yes
 `
 	snc := StartTestAgent(t, config)
 
-	assert.Lenf(t, snc.runSet.cmdAliases, 10, "there should be 10 alias entries")
+	assert.Lenf(t, snc.runSet.cmdAliases, 11, "there should be 11 alias entries")
 
 	res := snc.RunCheck("alias_cpu", []string{})
 	assert.Equalf(t, CheckExitOK, res.State, "state OK")
@@ -101,6 +105,11 @@ allow arguments = yes
 	res = snc.RunCheck("alias_dummy2", []string{"0", "test 123", "456"})
 	assert.Equalf(t, CheckExitOK, res.State, "state OK")
 	assert.Equalf(t, "test 123 456", string(res.BuildPluginOutput()), "plugin output matches")
+
+	// argument with spaces stays in one argument
+	res = snc.RunCheck("alias_dummy3", []string{"a b"})
+	assert.Equalf(t, CheckExitOK, res.State, "state OK")
+	assert.Equalf(t, `filter="title='a b' and task_status='Ready'"`, string(res.BuildPluginOutput()), "plugin output matches")
 
 	// recursive memory check
 	res = snc.RunCheck("check_memory", []string{})

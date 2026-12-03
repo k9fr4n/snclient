@@ -25,9 +25,8 @@ func (a *CheckAlias) Build() *CheckData {
 
 func (a *CheckAlias) Check(ctx context.Context, snc *Agent, check *CheckData, _ []Argument) (res *CheckResult, err error) {
 	cmdArgs := a.args
-	argStr := utils.JoinQuoted(a.args)
-	if strings.Contains(argStr, "$ARG") {
-		log.Debugf("command before macros expanded: %s %s", a.command, argStr)
+	if strings.Contains(utils.JoinQuoted(a.args), "$ARG") {
+		log.Debugf("command before macros expanded: %s %s", a.command, utils.JoinQuoted(a.args))
 		macros := map[string]string{
 			"ARGS": strings.Join(check.rawArgs, " "),
 		}
@@ -36,13 +35,22 @@ func (a *CheckAlias) Check(ctx context.Context, snc *Agent, check *CheckData, _ 
 		}
 		fillEmptyArgMacros(macros)
 
-		replacedStr := ReplaceRuntimeMacros(argStr, check.timezone, macros)
-		cmdArgs, err = shelltoken.SplitQuotes(replacedStr, shelltoken.Whitespace)
-		if err != nil {
-			return nil, fmt.Errorf("error parsing command: %s", err.Error())
+		// expand per argument so $ARGn values with spaces stay in one argument
+		// only $ARGS can hold multiple arguments and needs re-splitting
+		cmdArgs = make([]string, 0, len(a.args))
+		for _, arg := range a.args {
+			expanded := ReplaceRuntimeMacros(arg, check.timezone, macros)
+			log.Debugf("command after macros expanded: %s %s", a.command, expanded)
+			if strings.Contains(arg, "$ARGS") {
+				split, err := shelltoken.SplitQuotes(expanded, shelltoken.Whitespace)
+				if err != nil {
+					return nil, fmt.Errorf("error parsing command: %s", err.Error())
+				}
+				cmdArgs = append(cmdArgs, split...)
+			} else {
+				cmdArgs = append(cmdArgs, expanded)
+			}
 		}
-
-		log.Debugf("command after macros expanded: %s %s", a.command, replacedStr)
 	}
 	statusResult, _ := snc.runCheck(ctx, a.command, cmdArgs, check.timeout, nil, true, true)
 
