@@ -95,7 +95,7 @@ func (l *CheckTasksched) addTasks(ctx context.Context, snc *Agent, check *CheckD
 		check.listData = append(check.listData, entry)
 	}
 
-	if check.HasThreshold("title") || check.hasThresholdCond(check.filter, "title") || l.TaskTitle != CheckTaskschedDefaultTaskTitle {
+	if !check.emptyStateSet && (check.HasThreshold("title") || check.hasThresholdCond(check.filter, "title") || l.TaskTitle != CheckTaskschedDefaultTaskTitle) {
 		check.emptyState = CheckExitUnknown
 		check.emptySyntax = "%(status) - No tasks found, check your arguments/filters/thresholds using title attribute."
 	}
